@@ -1,0 +1,42 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
+    function isAdmin() { return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.token.email.lower())); }
+
+    // Admin list: each person can only check their own entry. Add admins in the Firebase console.
+    match /admins/{email} { allow read: if signedIn() && email == request.auth.token.email.lower(); allow write: if false; }
+
+    // Pictures uploaded in Admin (shrunk to under 1 MB): anyone can view, admins add or remove.
+    match /img/{id} {
+      allow read: if true;
+      allow create, update: if isAdmin() && request.resource.data.data is string && request.resource.data.data.size() < 1000000 && request.resource.data.data.matches('^data:image/(webp|jpeg|png);base64,.*');
+      allow delete: if isAdmin();
+    }
+
+    // The published website: anyone can read, only admins publish.
+    match /live/{section} { allow read: if true; allow write: if isAdmin(); }
+
+    // Drafts, the applicant tracker and email templates: admins only.
+    match /draft/{section} { allow read, write: if isAdmin(); }
+    match /private/{doc} { allow read, write: if isAdmin(); }
+
+    // Job applications: anyone signed in with Google can send one, nobody can read others'. Admins read and delete.
+    match /applications/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['job','name','email','phone','location','qualification','university','graduation','cgpa','time','start','hours','eligible','cover','links','heard','files','consent','submittedAt','uid'])
+        && request.auth != null && request.auth.token.email_verified == true
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() < 200
+        && request.resource.data.email is string && request.resource.data.email.matches('^[^@ ]+@[^@ ]+[.][^@ ]+$')
+        && request.resource.data.job is string && request.resource.data.job.size() < 200
+        && request.resource.data.cover is string && request.resource.data.cover.size() <= 3000
+        && request.resource.data.files is map && request.resource.data.files.keys().hasOnly(['cv','transcript','other'])
+        && request.resource.data.files.cv is string && request.resource.data.files.cv.matches('^https://.*') && request.resource.data.files.cv.size() < 500
+        && request.resource.data.consent == true
+        && request.resource.data.submittedAt == request.time;
+      allow read, update, delete: if isAdmin();
+    }
+    match /{rest=**} { allow read, write: if false; }
+  }
+}

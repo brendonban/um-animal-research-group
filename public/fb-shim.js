@@ -1,0 +1,54 @@
+/* Only used on Firebase hosting. It gives the website the same storage interface it has on claude.ai
+   (claude.use('db') and claude.use('assets')), backed by Firestore only (free Spark plan, no Storage),
+   and adds Google sign-in for admins. Admins are the email addresses listed in the Firestore collection "admins". */
+{
+firebase.initializeApp(window.FIREBASE_CONFIG);
+const fs = firebase.firestore(), auth = firebase.auth();
+const snap = d => ({ exists: d.exists, id: d.id, data: () => d.data() });
+const db = {
+  doc: p => { const r = fs.doc(p); return { get: async () => snap(await r.get()), set: d => r.set(d), update: d => r.update(d), delete: () => r.delete() }; },
+  collection: p => { const r = fs.collection(p); return {
+    get: async () => ({ docs: (await r.get()).docs.map(snap) }),
+    onSnapshot: (cb, err) => r.onSnapshot(q => cb({ docs: q.docs.map(snap) }), err) }; }
+};
+const ready = new Promise(res => { const off = auth.onAuthStateChanged(u => { off(); res(u); }); });
+const email = () => (auth.currentUser && auth.currentUser.email || '').toLowerCase();
+const isAdmin = async () => { if (!email()) return false; try { return (await fs.doc('admins/' + email()).get()).exists; } catch (e) { return false; } };
+/* Pictures are shrunk in the browser (longest side 1600px, WebP or JPEG) and saved in Firestore "img/<id>",
+   which is free on Firebase's Spark plan. A document holds at most about 1 MB, so the quality steps down until it fits. */
+const shrink = file => new Promise((ok, no) => {
+  const url = URL.createObjectURL(file), im = new Image();
+  im.onload = () => { URL.revokeObjectURL(url);
+    let max = 1600, q = 0.85, out = '';
+    for (let i = 0; i < 8; i++) {
+      const k = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas');
+      c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; if (!/png|webp|gif/.test(file.type)) x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+      out = c.toDataURL('image/webp', q); if (!out.startsWith('data:image/webp')) out = c.toDataURL('image/jpeg', q);
+      if (out.length < 700000) return ok(out);
+      q -= 0.1; if (q < 0.55) { q = 0.8; max = Math.round(max * 0.75); }
+    }
+    no(new Error('Picture too large'));
+  };
+  im.onerror = () => { URL.revokeObjectURL(url); no(new Error('Not a picture')); };
+  im.src = url;
+});
+const assets = { upload: async file => {
+  const data = await shrink(file), ref = fs.collection('img').doc();
+  await ref.set({ data, name: String(file.name || '').slice(0, 120), by: email(), at: firebase.firestore.FieldValue.serverTimestamp() });
+  return { id: 'fbimg:' + ref.id, url: data, sizeBytes: data.length, contentType: data.slice(5, data.indexOf(';')) };
+} };
+window.FB = {
+  fs, auth, ready, email, isAdmin,
+  user: () => auth.currentUser,
+  signIn: () => auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()),
+  signOut: () => auth.signOut(),
+  newId: () => fs.collection('applications').doc().id,
+  serverTime: () => firebase.firestore.FieldValue.serverTimestamp()
+};
+window.claude = { use: async name => {
+  if (name === 'db') return db;
+  if (name === 'assets') { await ready; return (await isAdmin()) ? assets : null; }
+  return null;
+} };
+}
