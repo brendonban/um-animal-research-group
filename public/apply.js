@@ -16,7 +16,7 @@ window.renderApplyForm = async (el, jobs, lab) => {
   const u = FB.user();
   if (!u) {
     el.innerHTML = `<div class="af gate"><h2>Application form</h2><p>Sign in with your Google account to apply. We\u2019ll use its name and email for your application, and only you and our hiring team can see what you send.</p><p class="err" id="a-err" role="alert"></p><button class="btn fill" type="button" id="a-in">Sign in with Google to apply</button></div>`;
-    document.getElementById('a-in').onclick = async () => { try { await FB.signIn(); window.renderApplyForm(el, jobs, lab); } catch (e) { document.getElementById('a-err').textContent = 'Sign-in was cancelled or blocked. Allow pop-ups for this site and try again.'; } };
+    document.getElementById('a-in').onclick = async () => { try { await FB.signIn(); window.renderApplyForm(el, jobs, lab); } catch (e) { document.getElementById('a-err').textContent = FB.authError(e); } };
     document.querySelectorAll('[data-apply]').forEach(a => a.onclick = e => { e.preventDefault(); el.scrollIntoView({ behavior: 'smooth' }); });
     return;
   }

@@ -42,6 +42,22 @@ window.FB = {
   fs, auth, ready, email, isAdmin,
   user: () => auth.currentUser,
   signIn: () => auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()),
+  /* A plain-language reason for a failed sign-in, with Firebase's code so it can be looked up. */
+  authError: e => {
+    const c = (e && e.code) || '', host = location.hostname;
+    const why = {
+      'auth/unauthorized-domain': `This website's address (${host}) isn't allowed yet. In Firebase, open Authentication \u2192 Settings \u2192 Authorized domains and add ${host}.`,
+      'auth/operation-not-allowed': 'Google sign-in is turned off. In Firebase, open Authentication \u2192 Sign-in method, and enable Google.',
+      'auth/configuration-not-found': 'Google sign-in isn\u2019t set up. In Firebase, open Authentication, click Get started, then enable Google under Sign-in method.',
+      'auth/invalid-api-key': 'The Firebase keys are wrong or missing. Check the six NEXT_PUBLIC_FIREBASE_\u2026 values in Vercel, then redeploy.',
+      'auth/api-key-not-valid.-please-pass-a-valid-api-key.': 'The Firebase API key is wrong. Check NEXT_PUBLIC_FIREBASE_API_KEY in Vercel, then redeploy.',
+      'auth/popup-blocked': 'Your browser blocked the sign-in window. Allow pop-ups for this site (icon at the right of the address bar) and try again.',
+      'auth/popup-closed-by-user': 'The sign-in window was closed before you finished. Try again.',
+      'auth/cancelled-popup-request': 'Sign-in was interrupted. Try again.',
+      'auth/network-request-failed': 'No connection to Google. Check your internet and try again.'
+    }[c];
+    return (why || 'Sign-in didn\u2019t work. ' + ((e && e.message) || '')) + (c ? ` (${c})` : '');
+  },
   signOut: () => auth.signOut(),
   newId: () => fs.collection('applications').doc().id,
   serverTime: () => firebase.firestore.FieldValue.serverTimestamp()

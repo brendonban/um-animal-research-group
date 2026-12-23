@@ -285,7 +285,8 @@ async function start(st) {
         ? `<p><b>${esc(who)}</b> isn\u2019t an admin of this website yet. Ask the owner to add this email in Firebase (Firestore \u2192 admins).</p><p><button type="button" class="btn" id="fbout">Sign out</button></p>`
         : '<p><b>Sign in to edit the website.</b> Use the Google account that the owner added as an admin.</p><p><button type="button" class="btn fill" id="fbin">Sign in with Google</button></p>';
       const i = $('fbin'), o = $('fbout');
-      if (i) i.onclick = async () => { try { await FB.signIn(); location.reload(); } catch (e) { gate.insertAdjacentHTML('beforeend', '<p class="hint">Sign-in was cancelled or blocked. Allow pop-ups for this site and try again.</p>'); } };
+      if (i) i.insertAdjacentHTML('afterend', '<p class="hint" id="fberr" role="alert"></p>');
+      if (i) i.onclick = async () => { $('fberr').textContent = ''; try { await FB.signIn(); location.reload(); } catch (e) { $('fberr').textContent = FB.authError(e); } };
       if (o) o.onclick = async () => { await FB.signOut(); location.reload(); };
       return;
     }
