@@ -123,7 +123,7 @@ async function publish() {
     }
     status(`Published ${time(at)}. Your changes are live.`);
   } catch (e) { status('Couldn\u2019t publish. Only editors of this website can publish.'); }
-  b.textContent = 'Publish site'; marks(); open(view);
+  b.textContent = 'Publish site'; marks(); openSection(view);
 }
 
 /* ---------- frame ---------- */
@@ -137,7 +137,7 @@ const GROUPS = ['Posts', 'Site', 'Research', 'People', 'Get involved', 'Private'
 function side() {
   const groups = GROUPS;
   $('side').innerHTML = groups.map(g => `<p>${g}</p>` + Object.keys(S).filter(k => S[k].group === g).map(k => `<a href="#" data-k="${k}">${S[k].label}</a>`).join('')).join('');
-  $('side').onclick = e => { const a = e.target.closest('a'); if (!a) return; e.preventDefault(); open(a.dataset.k); scrollTo(0, 0); };
+  $('side').onclick = e => { const a = e.target.closest('a'); if (!a) return; e.preventDefault(); openSection(a.dataset.k); scrollTo(0, 0); };
 }
 const summary = k => {
   const s = S[k], x = draft[k], p = [];
@@ -152,7 +152,7 @@ function overview() {
   const groups = [...new Set(Object.keys(S).map(k => S[k].group))].filter(g => g !== 'Private');
   $('main').innerHTML = `<p class="gl">Admin</p><h1>Overview</h1><p class="note">Everything you can edit, at a glance. Click a section to open it.</p>
 <div class="ov">${groups.map(g => `<section><p class="gl">${g}</p>${KEYS.filter(k => S[k].group === g).map(k => `<a href="#" class="oc" data-k="${k}"><b>${S[k].label}${dirty(k) ? '<span class="badge">Unpublished</span>' : ''}</b><span>${esc(summary(k))}</span></a>`).join('')}</section>`).join('')}</div>`;
-  $('main').querySelectorAll('.oc').forEach(a => a.onclick = e => { e.preventDefault(); open(a.dataset.k); scrollTo(0, 0); });
+  $('main').querySelectorAll('.oc').forEach(a => a.onclick = e => { e.preventDefault(); openSection(a.dataset.k); scrollTo(0, 0); });
   marks();
 }
 
@@ -250,7 +250,7 @@ function list(el, arr, s, path, k) {
 }
 
 /* ---------- section pages ---------- */
-function open(k) {
+function openSection(k) {
   view = k; const s = S[k];
   const head = `<div class="eh"><div><h1>${s.label}${KEYS.includes(k) && dirty(k) ? '<span class="badge">Unpublished</span>' : ''}</h1>${s.note ? `<p class="note">${esc(s.note)}</p>` : ''}</div>${KEYS.includes(k) && dirty(k) ? '<button type="button" class="mini" id="revert">Undo changes</button>' : ''}</div>`;
   if (s.kind === 'apps') { $('main').innerHTML = head + '<div id="apps"></div>'; window.renderApps($('apps')); marks(); return; }
@@ -266,7 +266,7 @@ function open(k) {
     $('ed').innerHTML = `<div class="card2 tgl">${s.fields.map(f => `<label class="sw big"><input type="checkbox" data-k="${f.k}"${draft[k][f.k] !== false ? ' checked' : ''}><i></i><span>${f.l}</span></label>`).join('')}</div>`;
     $('ed').oninput = e => { const x = e.target; draft[k][x.dataset.k] = x.checked; touch(k); };
   } else { $('ed').className = 'card2'; form($('ed'), s.fields, draft[k], [k], k); }
-  if ($('revert')) $('revert').onclick = () => { draft[k] = clone(strip(base(k))); touch(k); open(k); };
+  if ($('revert')) $('revert').onclick = () => { draft[k] = clone(strip(base(k))); touch(k); openSection(k); };
   marks();
 }
 
@@ -308,7 +308,7 @@ async function start(st) {
   if (window.FB) $('publish').insertAdjacentHTML('beforebegin', `<button type="button" class="mini" id="fbout2" title="${esc(FB.email())}">Sign out</button>`), $('fbout2').onclick = async () => { await FB.signOut(); location.reload(); };
   status('Drafts save as you type');
   (st && st.open || []).forEach(i => openIds.add(i));
-  open(st && st.view && S[st.view] ? st.view : 'news');
+  openSection(st && st.view && S[st.view] ? st.view : 'news');
 }
 hot && hot.ready ? hot.ready(start) : start((hot && hot.data) || {});
 }
