@@ -92,7 +92,7 @@ const S = {
   donate: { label: 'Donation drive', group: 'Get involved', kind: 'obj', note: 'The Donate an animal page.',
     fields: [F('intro', 'Introduction', 'area', { wide: 1 }), F('animals', 'Animals we accept', 'area', { wide: 1, hint: 'One per line, as Animal | details' }), F('promises', 'Our promises', 'area', { wide: 1, hint: 'One per line.' })] },
   apps: { label: 'Applications', group: 'Private', kind: 'apps' },
-  access: { label: 'Admin access', group: 'Private', kind: 'info' }
+  access: { label: 'People with access', group: 'Private', kind: 'info' }
 };
 const KEYS = Object.keys(S).filter(k => !['info', 'apps'].includes(S[k].kind));
 
@@ -134,9 +134,47 @@ function marks() {
   document.querySelectorAll('#side a').forEach(a => { a.classList.toggle('dot', !!a.dataset.k && KEYS.includes(a.dataset.k) && dirty(a.dataset.k)); a.toggleAttribute('aria-current', (a.dataset.k || 'overview') === view); });
 }
 const GROUPS = ['Posts', 'Site', 'Research', 'People', 'Get involved', 'Private'];
+/* Firebase only: who can sign in to Admin. Admins add people as Admin or Editor; editors only see their own access. */
+async function people(el) {
+  const me = FB.email(), ROLE = { admin: 'Admin', editor: 'Editor' };
+  const intro = `<div class="card2"><p><b>Admin:</b> everything, including job applications and this list. <b>Editor:</b> posts, pages, people and publishing, but not applications or this list. Good for RAs.</p><p class="hint" style="margin:0">You\u2019re signed in as <b>${esc(me)}</b> (${ROLE[FB.me]}). People sign in at this page with <b>Sign in with Google</b>, using the exact email you add.</p></div>`;
+  if (FB.me !== 'admin') { el.innerHTML = intro + '<p class="hint">Ask an admin if you need to add someone.</p>'; return; }
+  el.innerHTML = intro + '<p class="hint">Loading\u2026</p>';
+  let rows = [];
+  try { rows = (await FB.fs.collection('admins').get()).docs.map(d => ({ email: d.id, ...(d.data() || {}) })); }
+  catch (e) { el.innerHTML = intro + '<p class="hint">Couldn\u2019t load the list. Check that the newest Firestore rules are published in Firebase (Firestore Database \u2192 Rules).</p>'; return; }
+  rows.sort((x, y) => (x.email === me ? -1 : y.email === me ? 1 : x.email.localeCompare(y.email)));
+  const roleOf = r => r.role === 'editor' ? 'editor' : 'admin';
+  el.innerHTML = intro + `<div class="card2"><h2 style="margin:0 0 12px;font-size:18px">Add someone</h2>
+<div class="pf"><label>Google email<input id="pp-email" type="email" placeholder="name@gmail.com" autocomplete="off"></label><label>Name<input id="pp-name" placeholder="e.g. Dr Yohan Kurniawan"></label>
+<label>Role<select id="pp-role"><option value="editor">Editor</option><option value="admin">Admin</option></select></label></div>
+<p class="hint" id="pp-msg" role="status" style="min-height:1em;margin:10px 0"></p><button type="button" class="btn fill" id="pp-add">Add</button></div>
+<div class="card2"><h2 style="margin:0 0 6px;font-size:18px">${rows.length} ${rows.length === 1 ? 'person' : 'people'} with access</h2>
+${rows.map(r => `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:12px 0;border-top:1px solid var(--line)"><div style="flex:1 1 220px;min-width:0"><b>${esc(r.name || r.email)}</b><div class="hint" style="overflow-wrap:anywhere">${esc(r.email)}</div></div>
+${r.email === me ? `<span class="stp">${ROLE[roleOf(r)]} \u00b7 you</span>` : `<label class="hint" style="display:flex;align-items:center;gap:8px">Role <select data-role="${esc(r.email)}">${Object.entries(ROLE).map(([v, l]) => `<option value="${v}"${roleOf(r) === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label><button type="button" class="mini" data-rm="${esc(r.email)}">Remove</button>`}</div>`).join('')}</div>`;
+  const msg = t => { $('pp-msg').textContent = t; };
+  const fail = e => (e && e.code === 'permission-denied') ? 'Not allowed. Check that the newest Firestore rules are published in Firebase.' : 'Couldn\u2019t save. ' + ((e && e.message) || '');
+  $('pp-add').onclick = async () => {
+    const em = $('pp-email').value.trim().toLowerCase(), name = $('pp-name').value.trim(), role = $('pp-role').value;
+    if (!/^[^@\s\/]+@[^@\s\/]+\.[^@\s\/]+$/.test(em)) { msg('Please type a full email address, like name@gmail.com.'); $('pp-email').focus(); return; }
+    if (em === me) { msg('That\u2019s you. You already have access.'); return; }
+    if (rows.some(r => r.email === em)) { msg('This person already has access. Change their role in the list.'); return; }
+    msg('Adding\u2026');
+    try { await FB.fs.doc('admins/' + em).set({ name: name.slice(0, 100), role, addedBy: me, addedAt: FB.serverTimestamp() }); people(el); }
+    catch (e) { msg(fail(e)); }
+  };
+  el.querySelectorAll('[data-role]').forEach(s => s.onchange = async () => {
+    try { await FB.fs.doc('admins/' + s.dataset.role).update({ role: s.value }); people(el); } catch (e) { msg(fail(e)); }
+  });
+  el.querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => {
+    if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Click again to remove'; return; }
+    try { await FB.fs.doc('admins/' + b.dataset.rm).delete(); people(el); } catch (e) { msg(fail(e)); }
+  });
+}
 function side() {
   const groups = GROUPS;
-  $('side').innerHTML = groups.map(g => `<p>${g}</p>` + Object.keys(S).filter(k => S[k].group === g).map(k => `<a href="#" data-k="${k}">${S[k].label}</a>`).join('')).join('');
+  const allowed = k => !(window.FB && FB.me === 'editor' && k === 'apps');
+  $('side').innerHTML = groups.map(g => `<p>${g}</p>` + Object.keys(S).filter(k => S[k].group === g && allowed(k)).map(k => `<a href="#" data-k="${k}">${S[k].label}</a>`).join('')).join('');
   $('side').onclick = e => { const a = e.target.closest('a'); if (!a) return; e.preventDefault(); openSection(a.dataset.k); scrollTo(0, 0); };
 }
 const summary = k => {
@@ -255,14 +293,10 @@ function openSection(k) {
   const head = `<div class="eh"><div><h1>${s.label}${KEYS.includes(k) && dirty(k) ? '<span class="badge">Unpublished</span>' : ''}</h1>${s.note ? `<p class="note">${esc(s.note)}</p>` : ''}</div>${KEYS.includes(k) && dirty(k) ? '<button type="button" class="mini" id="revert">Undo changes</button>' : ''}</div>`;
   if (s.kind === 'apps') { $('main').innerHTML = head + '<div id="apps"></div>'; window.renderApps($('apps')); marks(); return; }
   if (s.kind === 'info') {
-    $('main').innerHTML = head + (window.FB ? `<div class="card2"><p>Admins are the people who can <b>sign in here</b> with Google, change everything, and publish. You\u2019re signed in as <b>${esc(FB.email())}</b>.</p>
-<p><b>To add an admin</b> (for example Dr Yohan or an RA):</p>
-<ol style="margin:0 0 14px;padding-left:22px;line-height:1.7"><li>Open the <a href="https://console.firebase.google.com" target="_blank" rel="noopener">Firebase console</a> and choose this project.</li><li>Go to <b>Firestore Database \u2192 Data</b> and open the <b>admins</b> collection.</li><li>Click <b>Add document</b>. For the Document ID, type their Google email in <b>lowercase</b>.</li><li>Add a field <b>name</b> with their name, and click <b>Save</b>.</li></ol>
-<p>They can then open this page and click <b>Sign in with Google</b>. <b>To remove an admin</b>, delete their document in the same place.</p>
-<p class="hint" style="margin:0">Visitors can read the published website, but they can\u2019t see drafts, applications or this console.</p></div>`
-    : `<div class="card2"><p>Admins are the people who can <b>edit</b> this website on claude.ai. They can sign in here, change everything, and publish.</p>
+    if (window.FB) { $('main').innerHTML = head + '<div id="ppl"></div>'; people($('ppl')); marks(); return; }
+    $('main').innerHTML = head + `<div class="card2"><p>Admins are the people who can <b>edit</b> this website on claude.ai. They can sign in here, change everything, and publish.</p>
 <p>To add an admin, open the website on claude.ai, click <b>Share</b>, and invite them as an <b>Editor</b>. To remove one, change them to Viewer or remove them in the same place.</p>
-<p class="hint" style="margin:0">Visitors who aren\u2019t editors can read the published website but can\u2019t see drafts or this console\u2019s saves.</p></div>`);
+<p class="hint" style="margin:0">Visitors who aren\u2019t editors can read the published website but can\u2019t see drafts or this console\u2019s saves.</p></div>`;
     marks(); return;
   }
   $('main').innerHTML = head + '<div id="ed"></div>';
@@ -284,7 +318,8 @@ async function start(st) {
   if (window.FB) {
     clearTimeout(timer);
     await FB.ready;
-    if (!(await FB.isAdmin())) {
+    FB.me = await FB.myRole();
+    if (!FB.me) {
       const who = FB.email();
       gate.innerHTML = who
         ? `<p><b>${esc(who)}</b> isn\u2019t an admin of this website yet. Ask the owner to add this email in Firebase (Firestore \u2192 admins).</p><p><button type="button" class="btn" id="fbout">Sign out</button></p>`

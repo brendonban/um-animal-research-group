@@ -2,23 +2,35 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
-    function isAdmin() { return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.token.email.lower())); }
+    function myEmail() { return request.auth.token.email.lower(); }
+    function myDoc() { return /databases/$(database)/documents/admins/$(myEmail()); }
+    // Anyone listed in "admins" can edit and publish (an editor). A role of "editor" stops there;
+    // any other entry (role "admin", or no role, as for the first admin) can also see applications and manage people.
+    function isEditor() { return signedIn() && exists(myDoc()); }
+    function isAdmin() { return isEditor() && get(myDoc()).data.get('role', 'admin') != 'editor'; }
 
-    // Admin list: each person can only check their own entry. Add admins in the Firebase console.
-    match /admins/{email} { allow read: if signedIn() && email == request.auth.token.email.lower(); allow write: if false; }
-
-    // Pictures uploaded in Admin (shrunk to under 1 MB): anyone can view, admins add or remove.
-    match /img/{id} {
-      allow read: if true;
-      allow create, update: if isAdmin() && request.resource.data.data is string && request.resource.data.data.size() < 1000000 && request.resource.data.data.matches('^data:image/(webp|jpeg|png);base64,.*');
-      allow delete: if isAdmin();
+    // People with access. Admins add, change and remove them in the website's Admin, but can't change or remove themselves.
+    match /admins/{email} {
+      allow read: if signedIn() && (email == myEmail() || isAdmin());
+      allow create, update: if isAdmin() && email != myEmail() && email == email.lower() && email.matches('^[^@ /]+@[^@ /]+[.][^@ /]+$')
+        && request.resource.data.keys().hasOnly(['name', 'role', 'addedBy', 'addedAt'])
+        && request.resource.data.role in ['admin', 'editor']
+        && (!('name' in request.resource.data) || (request.resource.data.name is string && request.resource.data.name.size() < 120));
+      allow delete: if isAdmin() && email != myEmail();
     }
 
-    // The published website: anyone can read, only admins publish.
-    match /live/{section} { allow read: if true; allow write: if isAdmin(); }
+    // Pictures uploaded in Admin (shrunk to under 1 MB): anyone can view, admins and editors add or remove.
+    match /img/{id} {
+      allow read: if true;
+      allow create, update: if isEditor() && request.resource.data.data is string && request.resource.data.data.size() < 1000000 && request.resource.data.data.matches('^data:image/(webp|jpeg|png);base64,.*');
+      allow delete: if isEditor();
+    }
 
-    // Drafts, the applicant tracker and email templates: admins only.
-    match /draft/{section} { allow read, write: if isAdmin(); }
+    // The published website: anyone can read, admins and editors publish.
+    match /live/{section} { allow read: if true; allow write: if isEditor(); }
+
+    // Drafts: admins and editors. The applicant tracker and email templates: admins only.
+    match /draft/{section} { allow read, write: if isEditor(); }
     match /private/{doc} { allow read, write: if isAdmin(); }
 
     // Job applications: anyone signed in with Google can send one, nobody can read others'. Admins read and delete.

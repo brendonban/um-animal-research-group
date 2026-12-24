@@ -13,7 +13,9 @@ const db = {
 };
 const ready = new Promise(res => { const off = auth.onAuthStateChanged(u => { off(); res(u); }); });
 const email = () => (auth.currentUser && auth.currentUser.email || '').toLowerCase();
-const isAdmin = async () => { if (!email()) return false; try { return (await fs.doc('admins/' + email()).get()).exists; } catch (e) { return false; } };
+/* 'admin' (everything), 'editor' (content only) or null. An entry with no role counts as admin, like the first one made in Firebase. */
+const myRole = async () => { if (!email()) return null; try { const d = await fs.doc('admins/' + email()).get(); return d.exists ? ((d.data() || {}).role === 'editor' ? 'editor' : 'admin') : null; } catch (e) { return null; } };
+const isAdmin = async () => Boolean(await myRole());
 /* Pictures are shrunk in the browser (longest side 1600px, WebP or JPEG) and saved in Firestore "img/<id>",
    which is free on Firebase's Spark plan. A document holds at most about 1 MB, so the quality steps down until it fits. */
 const shrink = file => new Promise((ok, no) => {
@@ -39,7 +41,8 @@ const assets = { upload: async file => {
   return { id: 'fbimg:' + ref.id, url: data, sizeBytes: data.length, contentType: data.slice(5, data.indexOf(';')) };
 } };
 window.FB = {
-  fs, auth, ready, email, isAdmin,
+  fs, auth, ready, email, isAdmin, myRole,
+  serverTimestamp: () => firebase.firestore.FieldValue.serverTimestamp(),
   user: () => auth.currentUser,
   signIn: () => auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()),
   /* A plain-language reason for a failed sign-in, with Firebase's code so it can be looked up. */
