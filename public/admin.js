@@ -255,9 +255,14 @@ function openSection(k) {
   const head = `<div class="eh"><div><h1>${s.label}${KEYS.includes(k) && dirty(k) ? '<span class="badge">Unpublished</span>' : ''}</h1>${s.note ? `<p class="note">${esc(s.note)}</p>` : ''}</div>${KEYS.includes(k) && dirty(k) ? '<button type="button" class="mini" id="revert">Undo changes</button>' : ''}</div>`;
   if (s.kind === 'apps') { $('main').innerHTML = head + '<div id="apps"></div>'; window.renderApps($('apps')); marks(); return; }
   if (s.kind === 'info') {
-    $('main').innerHTML = head + `<div class="card2"><p>Admins are the people who can <b>edit</b> this website on claude.ai. They can sign in here, change everything, and publish.</p>
+    $('main').innerHTML = head + (window.FB ? `<div class="card2"><p>Admins are the people who can <b>sign in here</b> with Google, change everything, and publish. You\u2019re signed in as <b>${esc(FB.email())}</b>.</p>
+<p><b>To add an admin</b> (for example Dr Yohan or an RA):</p>
+<ol style="margin:0 0 14px;padding-left:22px;line-height:1.7"><li>Open the <a href="https://console.firebase.google.com" target="_blank" rel="noopener">Firebase console</a> and choose this project.</li><li>Go to <b>Firestore Database \u2192 Data</b> and open the <b>admins</b> collection.</li><li>Click <b>Add document</b>. For the Document ID, type their Google email in <b>lowercase</b>.</li><li>Add a field <b>name</b> with their name, and click <b>Save</b>.</li></ol>
+<p>They can then open this page and click <b>Sign in with Google</b>. <b>To remove an admin</b>, delete their document in the same place.</p>
+<p class="hint" style="margin:0">Visitors can read the published website, but they can\u2019t see drafts, applications or this console.</p></div>`
+    : `<div class="card2"><p>Admins are the people who can <b>edit</b> this website on claude.ai. They can sign in here, change everything, and publish.</p>
 <p>To add an admin, open the website on claude.ai, click <b>Share</b>, and invite them as an <b>Editor</b>. To remove one, change them to Viewer or remove them in the same place.</p>
-<p class="hint" style="margin:0">Visitors who aren\u2019t editors can read the published website but can\u2019t see drafts or this console\u2019s saves.</p></div>`;
+<p class="hint" style="margin:0">Visitors who aren\u2019t editors can read the published website but can\u2019t see drafts or this console\u2019s saves.</p></div>`);
     marks(); return;
   }
   $('main').innerHTML = head + '<div id="ed"></div>';
