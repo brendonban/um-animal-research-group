@@ -7,6 +7,25 @@ const lines = t => String(t || '').split('\n').map(x => x.trim()).filter(Boolean
 const pairs = t => lines(t).map(l => { const i = l.indexOf('|'); return i < 0 ? [l, ''] : [l.slice(0, i).trim(), l.slice(i + 1).trim()]; });
 window.wordsHTML = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*([^*]+)\*/g, '<em>$1</em>');
 const W = (c, k) => window.wordsHTML((c.pagetext || {})[k] || (window.DEFAULTS.pagetext[k] || ''));
+const monthName = v => { const m = /^(\d{4})-(\d{2})/.exec(v || ''); return m ? new Date(+m[1], +m[2] - 1, 1).toLocaleString('en-GB', { month: 'short', year: 'numeric' }) : ''; };
+const ageOf = (v, until) => { const m = /^(\d{4})-(\d{2})/.exec(v || ''); if (!m) return ''; const t = until || new Date(); let n = (t.getFullYear() - +m[1]) * 12 + t.getMonth() - (+m[2] - 1); if (n < 0) return '';
+  return n < 12 ? `${Math.max(n, 1)} month${n === 1 ? '' : 's'}` : `${Math.floor(n / 12)} year${Math.floor(n / 12) === 1 ? '' : 's'}${n % 12 && n < 36 ? ` ${n % 12} month${n % 12 === 1 ? '' : 's'}` : ''}`; };
+const petKind = s => /rabbit|bunn/i.test(s || '') ? 'bunny' : /tort|turtle/i.test(s || '') ? 'tort' : /guinea/i.test(s || '') ? 'guinea' : /hamster/i.test(s || '') ? 'hamster' : 'chick';
+const petKey = a => String(a.name || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || a.id;
+const petColor = a => /^#[0-9a-f]{3,8}$/i.test(a.color || '') ? a.color : '#fbe4e9';
+const petPic = a => a.photo ? `<img src="${esc(blobURL(a.photo))}" alt="${esc(a.name)}">` : `<span class="head" data-head="${petKind(a.species)}"></span>`;
+const petTags = a => (a.role ? `<span class="tag">${esc(a.role)}</span>` : '') + (a.status === 'Retired' ? '<span class="tag st-ret">Retired</span>' : a.status === 'In loving memory' ? '<span class="tag st-mem">In loving memory</span>' : '');
+const chips = (label, v) => { const xs = lines(String(v || '').replace(/,/g, '\n')); return xs.length ? `<p class="likes"><b>${label}</b> ${xs.map(x => `<span>${esc(x)}</span>`).join('')}</p>` : ''; };
+/* The small facts on an animal card: how they came to us, from where, when they joined, and their age. */
+const petFacts = a => {
+  const rows = [];
+  const came = [a.origin && a.origin !== 'Other' ? a.origin : '', a.from].filter(Boolean);
+  if (came.length) rows.push(['From', came.length === 2 ? `${came[0]} by ${came[1].replace(/^(by|from)\s+/i, '')}`.replace(/^(Rescued|Adopted|Born with us) by /, '$1 from ').replace(/^Born with us from .*/, 'Born with us') : came[0]]);
+  if (monthName(a.joined)) rows.push(['Joined', monthName(a.joined)]);
+  if (a.status !== 'In loving memory' && ageOf(a.birthday)) rows.push(['Age', ageOf(a.birthday)]);
+  else if (monthName(a.birthday)) rows.push(['Born', monthName(a.birthday)]);
+  return rows.length ? `<dl class="pf">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : '';
+};
 const inline = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|[^*])\*([^*]+)\*/g, '$1<i>$2</i>').replace(/_([^_]+)_/g, '<i>$1</i>')
   .replace(/\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/g, (m, t, u) => `<a href="${u.replace(/"/g, '%22')}">${t}</a>`);
 const paras = t => String(t || '').split(/\n\s*\n/).map(x => x.trim()).filter(Boolean).map(x => /^##\s/.test(x) ? `<h2>${inline(x.replace(/^##\s+/, ''))}</h2>` : `<p>${inline(x).replace(/\n/g, '<br>')}</p>`).join('');
@@ -223,13 +242,28 @@ ${rel.length || lines(p.otherpubs).length ? `<h2 style="margin-top:30px">Publica
     $('alumni').hidden = !al.length;
     const pets = c.visibility.animals !== false ? shown(c.animals) : [], kind = s => /rabbit/i.test(s) ? 'bunny' : /tort/i.test(s) ? 'tort' : /guinea/i.test(s) ? 'guinea' : /hamster/i.test(s) ? 'hamster' : 'chick';
     $('animals').hidden = c.visibility.animals === false;
-    $('critters').innerHTML = pets.length ? pets.map((a, i) => `<article class="pet" style="--tilt:${[-2, 1.5, -1, 2][i % 4]}deg;--pc:${esc(/^#[0-9a-f]{3,8}$/i.test(a.color || '') ? a.color : '#fbe4e9')}">
-<div class="snap">${a.photo ? `<img src="${esc(blobURL(a.photo))}" alt="${esc(a.name)}">` : `<span class="head" data-head="${kind(a.species)}"></span>`}<span class="nm">${esc(a.name)}</span></div>
-<div class="pb">${a.role ? `<span class="tag">${esc(a.role)}</span>` : ''}<p class="sp">${esc([a.species, a.breed].filter(Boolean).join(' · '))}</p>${paras(a.bio)}
-${lines(String(a.likes || '').replace(/,/g, '\n')).length ? `<p class="likes"><b>Loves</b> ${lines(String(a.likes).replace(/,/g, '\n')).map(x => `<span>${esc(x)}</span>`).join('')}</p>` : ''}</div></article>`).join('')
+    $('critters').innerHTML = pets.length ? pets.map((a, i) => `<a class="pet" href="animal.html#${esc(petKey(a))}" style="--tilt:${[-2, 1.5, -1, 2][i % 4]}deg;--pc:${esc(petColor(a))}">
+<div class="snap">${petPic(a)}<span class="nm">${esc(a.name)}</span></div>
+<div class="pb">${petTags(a)}<p class="sp">${esc([a.species, a.breed].filter(Boolean).join(' · '))}</p><span class="meet">Meet ${esc(a.name)} <span aria-hidden="true">\u2192</span></span></div></a>`).join('')
       : `<div class="pets-empty"><span class="head" data-head="guinea"></span><span class="head" data-head="bunny"></span><span class="head" data-head="tort"></span><p><b>Our furry and shelled therapists are moving in soon.</b><br><span class="soft">Their profiles will appear here.</span></p></div>`;
     network($('net'), shown(c.pubs), c.collab.intro);
     peopleSub(c, 'The team'); heads();
+  },
+  animal(c) {
+    const pets = c.visibility.animals !== false ? shown(c.animals) : [];
+    hashRoute(() => {
+      const k = decodeURIComponent(location.hash.slice(1)), a = pets.find(x => petKey(x) === k || x.id === k) || pets[0];
+      if (!a) { $('ani').innerHTML = '<p>Our animal team is moving in soon. <a href="people.html#animals">Back to the team</a></p>'; return; }
+      document.title = `${a.name} · ${c.lab.name}`; $('crumb').textContent = a.name;
+      $('ani').style.setProperty('--pc', petColor(a));
+      $('ani').innerHTML = `<div class="snap big">${petPic(a)}</div>
+<div><div class="tags">${petTags(a)}</div><h1>${esc(a.name)}</h1><p class="sp">${esc([a.species, a.breed, a.sex !== 'Not sure' ? a.sex : ''].filter(Boolean).join(' · '))}</p>${petFacts(a)}
+${chips('Personality', a.traits)}${chips('Loves', a.likes)}</div>`;
+      $('ani-more').innerHTML = (a.bio ? `<section><h2>About ${esc(a.name)}</h2>${paras(a.bio)}</section>` : '') + (a.fact ? `<section class="fact"><b>Fun fact</b><p>${esc(a.fact)}</p></section>` : '');
+      const others = pets.filter(x => x !== a);
+      $('ani-others').innerHTML = others.length ? `<h2>More friends</h2><div class="mini">${others.map(x => `<a href="animal.html#${esc(petKey(x))}" style="--pc:${esc(petColor(x))}"><span class="snap">${petPic(x)}</span><b>${esc(x.name)}</b><span class="soft">${esc(x.role || x.species || '')}</span></a>`).join('')}</div>` : '';
+      peopleSub(c, ''); heads(); scrollTo(0, 0);
+    });
   },
   person(c) {
     hashRoute(() => {
