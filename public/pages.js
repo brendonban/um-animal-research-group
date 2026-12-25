@@ -14,7 +14,8 @@ const petKind = s => /rabbit|bunn/i.test(s || '') ? 'bunny' : /tort|turtle/i.tes
 const petKey = a => String(a.name || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || a.id;
 const petColor = a => /^#[0-9a-f]{3,8}$/i.test(a.color || '') ? a.color : '#fbe4e9';
 const petPic = a => a.photo ? `<img src="${esc(blobURL(a.photo))}" alt="${esc(a.name)}">` : `<span class="head" data-head="${petKind(a.species)}"></span>`;
-const petTags = a => (a.role ? `<span class="tag">${esc(a.role)}</span>` : '') + (a.status === 'Retired' ? '<span class="tag st-ret">Retired</span>' : a.status === 'In loving memory' ? '<span class="tag st-mem">In loving memory</span>' : '');
+/* Role pill, then a status pill: Active (also for animals saved before Status existed), Retired or In loving memory. */
+const petTags = a => (a.role ? `<span class="tag">${esc(a.role)}</span>` : '') + (a.status === 'Retired' ? '<span class="tag st-ret">Retired</span>' : a.status === 'In loving memory' ? '<span class="tag st-mem">In loving memory</span>' : '<span class="tag st-on">Active</span>');
 const chips = (label, v) => { const xs = lines(String(v || '').replace(/,/g, '\n')); return xs.length ? `<p class="likes"><b>${label}</b> ${xs.map(x => `<span>${esc(x)}</span>`).join('')}</p>` : ''; };
 /* The small facts on an animal card: how they came to us, from where, when they joined, and their age. */
 const petFacts = a => {
@@ -244,7 +245,7 @@ ${rel.length || lines(p.otherpubs).length ? `<h2 style="margin-top:30px">Publica
     $('animals').hidden = c.visibility.animals === false;
     $('critters').innerHTML = pets.length ? pets.map((a, i) => `<a class="pet" href="animal.html#${esc(petKey(a))}" style="--tilt:${[-2, 1.5, -1, 2][i % 4]}deg;--pc:${esc(petColor(a))}">
 <div class="snap">${petPic(a)}<span class="nm">${esc(a.name)}</span></div>
-<div class="pb">${petTags(a)}<p class="sp">${esc([a.species, a.breed].filter(Boolean).join(' · '))}</p><span class="meet">Meet ${esc(a.name)} <span aria-hidden="true">\u2192</span></span></div></a>`).join('')
+<div class="pb"><div class="pills">${petTags(a)}</div><p class="sp">${esc([a.species, a.breed].filter(Boolean).join(' · '))}</p><span class="meet">Meet ${esc(a.name)} <span aria-hidden="true">\u2192</span></span></div></a>`).join('')
       : `<div class="pets-empty"><span class="head" data-head="guinea"></span><span class="head" data-head="bunny"></span><span class="head" data-head="tort"></span><p><b>Our furry and shelled therapists are moving in soon.</b><br><span class="soft">Their profiles will appear here.</span></p></div>`;
     network($('net'), shown(c.pubs), c.collab.intro);
     peopleSub(c, 'The team'); heads();
