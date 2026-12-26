@@ -40,7 +40,7 @@ window.DEFAULTS = {
     s_looking: "Who we're looking for",
     s_how: 'How to donate',
     s_step1: 'Email us to tell us about your animal.',
-    s_step2: 'Fill in our donation registration form, with a photo of your animal.',
+    s_step2: 'Fill in the donation form below, with a photo of your animal.',
     s_step3: 'Hand over your animal. A member of our team signs the form with you.',
     s_talk: 'Talk to us'
   },

@@ -97,9 +97,10 @@ const S = {
   donate: { label: 'Donation drive', group: 'Get involved', kind: 'obj', note: 'The Donate an animal page.',
     fields: [F('intro', 'Introduction', 'area', { wide: 1 }), F('animals', 'Animals we accept', 'area', { wide: 1, hint: 'One per line, as Animal | details' }), F('promises', 'Our promises', 'area', { wide: 1, hint: 'One per line.' })] },
   apps: { label: 'Applications', group: 'Private', kind: 'apps' },
+  donations: { label: 'Donations', group: 'Private', kind: 'donations', note: 'Forms sent from the Donate an animal page.' },
   access: { label: 'People with access', group: 'Private', kind: 'info' }
 };
-const KEYS = Object.keys(S).filter(k => !['info', 'apps'].includes(S[k].kind));
+const KEYS = Object.keys(S).filter(k => !['info', 'apps', 'donations'].includes(S[k].kind));
 
 let db = null, assets = null, view = 'news', draft = {}, live = {}, saved = {}, timers = {}, openIds = new Set();
 const fillIn = (k, d) => S[k] && S[k].kind === 'obj' && d ? { ...D[k], ...d } : d; /* new words keep their original text */
@@ -178,7 +179,7 @@ ${r.email === me ? `<span class="stp">${ROLE[roleOf(r)]} \u00b7 you</span>` : `<
 }
 function side() {
   const groups = GROUPS;
-  const allowed = k => !(window.FB && FB.me === 'editor' && k === 'apps');
+  const allowed = k => !(window.FB && FB.me === 'editor' && (k === 'apps' || k === 'donations'));
   $('side').innerHTML = groups.map(g => `<p>${g}</p>` + Object.keys(S).filter(k => S[k].group === g && allowed(k)).map(k => `<a href="#" data-k="${k}">${S[k].label}</a>`).join('')).join('');
   $('side').onclick = e => { const a = e.target.closest('a'); if (!a) return; e.preventDefault(); openSection(a.dataset.k); scrollTo(0, 0); };
 }
@@ -296,6 +297,7 @@ function list(el, arr, s, path, k) {
 function openSection(k) {
   view = k; const s = S[k];
   const head = `<div class="eh"><div><h1>${s.label}${KEYS.includes(k) && dirty(k) ? '<span class="badge">Unpublished</span>' : ''}</h1>${s.note ? `<p class="note">${esc(s.note)}</p>` : ''}</div>${KEYS.includes(k) && dirty(k) ? '<button type="button" class="mini" id="revert">Undo changes</button>' : ''}</div>`;
+  if (s.kind === 'donations') { $('main').innerHTML = head + '<div id="dons"></div>'; window.renderDonations($('dons')); marks(); return; }
   if (s.kind === 'apps') { $('main').innerHTML = head + '<div id="apps"></div>'; window.renderApps($('apps')); marks(); return; }
   if (s.kind === 'info') {
     if (window.FB) { $('main').innerHTML = head + '<div id="ppl"></div>'; people($('ppl')); marks(); return; }

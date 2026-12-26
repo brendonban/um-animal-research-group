@@ -37,7 +37,7 @@ export default function SitePage({ attrs, html, inline, extra }) {
           } catch (e) {}
         }
       }
-      for (const f of ['assets.js', 'defaults.js', 'site.js', 'pages.js', 'content.js'].concat(config.apiKey ? extra : extra.filter(f => f !== 'apply.js'))) await load('/' + f);
+      for (const f of ['assets.js', 'defaults.js', 'site.js', 'pages.js', 'content.js'].concat(config.apiKey ? extra : extra.filter(f => !['apply.js', 'donate-form.js'].includes(f)))) await load('/' + f);
       if (inline) { const s = document.createElement('script'); s.textContent = inline; document.body.appendChild(s); }
     })().catch(e => console.error(e));
   }, []);
