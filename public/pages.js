@@ -340,6 +340,7 @@ ${j.subject ? `<div class="subj"><span class="soft" style="font-size:14px">Subje
     $('d-roles').innerHTML = pairs(c.donate.animals).map(([h, p], i) => `<div class="rl"><span class="head" data-head="${/rabbit|bunn/i.test(h) ? 'bunny' : /tort|turtle/i.test(h) ? 'tort' : /guinea/i.test(h) ? 'guinea' : /hamster/i.test(h) ? 'hamster' : icons[i % 6]}"></span><div><h3>${esc(h)}</h3><p>${esc(p)}</p></div></div>`).join('');
     $('d-promise').innerHTML = lines(c.donate.promises).map(x => `<li>${esc(x)}</li>`).join('');
     heads();
+    if (window.renderDonateForm && $('donate-form')) window.renderDonateForm($('donate-form'), c.lab);
   }
 };
 /* news and blog: list, then one post at #its-address; photos placed with [photo N] or shown at the end */

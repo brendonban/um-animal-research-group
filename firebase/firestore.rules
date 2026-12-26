@@ -49,6 +49,22 @@ service cloud.firestore {
         && request.resource.data.submittedAt == request.time;
       allow read, update, delete: if isAdmin();
     }
+    // Animal donation forms: anyone signed in with Google can send one, nobody can read others'. Admins read, update and delete.
+    match /donations/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['name','email','phone','location','kind','breed','pet','age','sex','count','health','why','photo','consent','status','uid','submittedAt'])
+        && request.auth != null && request.auth.token.email_verified == true
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() < 200
+        && request.resource.data.phone is string && request.resource.data.phone.size() > 0 && request.resource.data.phone.size() <= 60
+        && request.resource.data.kind in ['Guinea pig', 'Rabbit', 'Tortoise']
+        && request.resource.data.health is string && request.resource.data.health.size() <= 1500
+        && request.resource.data.why is string && request.resource.data.why.size() <= 1500
+        && request.resource.data.photo is string && request.resource.data.photo.size() < 700000 && request.resource.data.photo.matches('^data:image/(webp|jpeg|png);base64,.*')
+        && request.resource.data.consent == true && request.resource.data.status == 'New'
+        && request.resource.data.submittedAt == request.time;
+      allow read, update, delete: if isAdmin();
+    }
     match /{rest=**} { allow read, write: if false; }
   }
 }
