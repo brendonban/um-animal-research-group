@@ -5,7 +5,9 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clone = o => JSON.parse(JSON.stringify(o ?? null));
 const strip = o => { const d = { ...(o || {}) }; delete d.savedAt; delete d.publishedAt; return d; };
-const same = (a, b) => JSON.stringify(strip(a)) === JSON.stringify(strip(b));
+/* Compare content, not field order: Firestore can return an item's fields in a different order than they were saved. */
+const canon = v => Array.isArray(v) ? `[${v.map(canon).join(',')}]` : v && typeof v === 'object' ? `{${Object.keys(v).sort().filter(k => v[k] !== undefined).map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',')}}` : JSON.stringify(v ?? null);
+const same = (a, b) => canon(strip(a)) === canon(strip(b));
 const time = t => t ? new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
