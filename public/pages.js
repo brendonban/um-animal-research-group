@@ -241,7 +241,7 @@ ${rel.length || lines(p.otherpubs).length ? `<h2 style="margin-top:30px">Publica
   },
   people(c) {
     intro('pe-intro', c.pagetext.people);
-    $('grid').innerHTML = TEAM.map(m => `<article class="mem">${tile(m)}<div class="cap"><div class="nmrow"><h2><a href="person.html#${esc(pkey(m))}">${esc(m.name)}</a></h2>${m.badge ? `<span class="tag">${esc(m.badge)}</span>` : ''}
+    $('grid').innerHTML = TEAM.map(m => `<article class="mem">${tile(m)}<div class="cap"><div class="nmrow"><span class="nm1"><h2><a href="person.html#${esc(pkey(m))}">${esc(m.name)}</a></h2>${m.badge ? `<span class="tag">${esc(m.badge)}</span>` : ''}</span>
 <span class="pills">${m.email ? `<a href="mailto:${esc(m.email)}">✉ email</a>` : ''}<a href="person.html#${esc(pkey(m))}">profile →</a></span></div><p class="rl2">${esc(m.role)}</p></div></article>`).join('');
     const al = c.visibility.alumni !== false ? ALUMNI : [];
     $('alumni').innerHTML = al.length ? `<h2>${W(c, 's_alumni')}</h2><ul class="alum">${al.map(a => `<li><b>${safe(a.link) ? `<a href="${esc(a.link)}">${esc(a.name)}</a>` : esc(a.name)}</b><span>${esc([a.role, a.years].filter(Boolean).join(', '))}</span>${a.now ? `<span class="soft">Now: ${esc(a.now)}</span>` : ''}</li>`).join('')}</ul>` : '';
