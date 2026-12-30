@@ -13,8 +13,9 @@ const db = {
 };
 const ready = new Promise(res => { const off = auth.onAuthStateChanged(u => { off(); res(u); }); });
 const email = () => (auth.currentUser && auth.currentUser.email || '').toLowerCase();
-/* 'admin' (everything), 'editor' (content only) or null. An entry with no role counts as admin, like the first one made in Firebase. */
-const myRole = async () => { if (!email()) return null; try { const d = await fs.doc('admins/' + email()).get(); return d.exists ? ((d.data() || {}).role === 'editor' ? 'editor' : 'admin') : null; } catch (e) { return null; } };
+/* The signed-in person's role from "admins/<email>" (see ROLES in admin.js), or null. An entry with no role counts as admin, like the first one made in Firebase; an unknown role counts as viewer. */
+const ROLE_IDS = ['admin', 'coordinator', 'editor', 'contributor', 'writer', 'carer', 'viewer'];
+const myRole = async () => { if (!email()) return null; try { const d = await fs.doc('admins/' + email()).get(); if (!d.exists) return null; const r = (d.data() || {}).role; return r === undefined ? 'admin' : ROLE_IDS.includes(r) ? r : 'viewer'; } catch (e) { return null; } };
 const isAdmin = async () => Boolean(await myRole());
 /* Pictures are shrunk in the browser (longest side 1600px, WebP or JPEG) and saved in Firestore "img/<id>",
    which is free on Firebase's Spark plan. A document holds at most about 1 MB, so the quality steps down until it fits. */

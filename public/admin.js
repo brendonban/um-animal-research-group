@@ -108,9 +108,27 @@ const base = k => fillIn(k, live[k]) || D[k];
 const dirty = k => !same(draft[k], base(k));
 const items = k => (draft[k] && draft[k].items) || [];
 
+/* ---------- roles (Firebase only; on claude.ai everyone who can open this is an admin) ---------- */
+const ROLES = {
+  admin: { label: 'Admin', desc: 'Everything, including applications, donations and who has access.' },
+  coordinator: { label: 'Research coordinator', desc: 'All content and publishing, plus applications and donation forms. Can\u2019t change who has access.' },
+  editor: { label: 'Editor', desc: 'All content and publishing. No applications or donation forms.' },
+  contributor: { label: 'Contributor', desc: 'Edits drafts of any content. Someone who can publish puts them live.' },
+  writer: { label: 'Writer', desc: 'Drafts News and Blog posts only.' },
+  carer: { label: 'Animal carer', desc: 'Drafts the Animal team and sees donation forms.' },
+  viewer: { label: 'Viewer', desc: 'Can look at everything except private lists. Can\u2019t change anything.' }
+};
+const ME = () => window.FB ? (FB.me || 'viewer') : 'admin';
+const CAN = {
+  publish: () => ['admin', 'coordinator', 'editor'].includes(ME()),
+  edit: k => ['admin', 'coordinator', 'editor', 'contributor'].includes(ME()) || (ME() === 'writer' && ['news', 'blog'].includes(k)) || (ME() === 'carer' && k === 'animals'),
+  see: k => k === 'access' ? true : k === 'apps' ? ['admin', 'coordinator'].includes(ME()) : k === 'donations' ? ['admin', 'coordinator', 'carer'].includes(ME())
+    : ME() === 'writer' ? ['news', 'blog'].includes(k) : ME() === 'carer' ? k === 'animals' : true
+};
 /* ---------- saving and publishing ---------- */
 const status = t => { $('status').textContent = t; };
 function touch(k) {
+  if (!CAN.edit(k)) { status('You can\u2019t change this section.'); return; }
   clearTimeout(timers[k]); status('Saving draft\u2026'); marks();
   timers[k] = setTimeout(async () => {
     try { const at = Date.now(); await db.doc('draft/' + k).set({ ...strip(draft[k]), savedAt: at }); saved[k] = at; status('Draft saved ' + time(at)); marks(); }
@@ -118,6 +136,7 @@ function touch(k) {
   }, 600);
 }
 async function publish() {
+  if (!CAN.publish()) return;
   const ks = KEYS.filter(dirty); if (!ks.length) return;
   const b = $('publish'); b.disabled = true; b.textContent = 'Publishing\u2026';
   try {
@@ -135,25 +154,26 @@ async function publish() {
 /* ---------- frame ---------- */
 function marks() {
   const n = KEYS.filter(dirty).length;
-  $('publish').disabled = !n;
-  $('pending').textContent = n ? `${n} unpublished change${n === 1 ? '' : 's'}` : 'All published';
+  $('publish').disabled = !n || !CAN.publish();
+  if (!CAN.publish()) { $('publish').hidden = true; $('publish').style.display = 'none'; }
+  $('pending').textContent = (n ? `${n} unpublished change${n === 1 ? '' : 's'}` : 'All published') + (CAN.publish() ? '' : ` \u00b7 ${ROLES[ME()].label}: ${ME() === 'viewer' ? 'view only' : 'your drafts go live when an admin, coordinator or editor publishes'}`);
   document.querySelectorAll('#side a').forEach(a => { a.classList.toggle('dot', !!a.dataset.k && KEYS.includes(a.dataset.k) && dirty(a.dataset.k)); a.toggleAttribute('aria-current', (a.dataset.k || 'overview') === view); });
 }
 const GROUPS = ['Posts', 'Site', 'Research', 'People', 'Get involved', 'Private'];
-/* Firebase only: who can sign in to Admin. Admins add people as Admin or Editor; editors only see their own access. */
+/* Firebase only: who can sign in to Admin, and with which role (ROLES). Only admins change the list; others see the roles and their own. */
 async function people(el) {
-  const me = FB.email(), ROLE = { admin: 'Admin', editor: 'Editor' };
-  const intro = `<div class="card2"><p><b>Admin:</b> everything, including job applications and this list. <b>Editor:</b> posts, pages, people and publishing, but not applications or this list. Good for RAs.</p><p class="hint" style="margin:0">You\u2019re signed in as <b>${esc(me)}</b> (${ROLE[FB.me]}). People sign in at this page with <b>Sign in with Google</b>, using the exact email you add.</p></div>`;
+  const me = FB.email(), ROLE = Object.fromEntries(Object.entries(ROLES).map(([k, v]) => [k, v.label]));
+  const intro = `<div class="card2"><p style="margin-top:0"><b>Roles</b></p><dl class="roles">${Object.entries(ROLES).map(([k, v]) => `<dt>${v.label}</dt><dd>${v.desc}</dd>`).join('')}</dl><p class="hint" style="margin:12px 0 0">You\u2019re signed in as <b>${esc(me)}</b> (${ROLE[FB.me] || FB.me}). People sign in at this page with <b>Sign in with Google</b>, using the exact email you add.</p></div>`;
   if (FB.me !== 'admin') { el.innerHTML = intro + '<p class="hint">Ask an admin if you need to add someone.</p>'; return; }
   el.innerHTML = intro + '<p class="hint">Loading\u2026</p>';
   let rows = [];
   try { rows = (await FB.fs.collection('admins').get()).docs.map(d => ({ email: d.id, ...(d.data() || {}) })); }
   catch (e) { el.innerHTML = intro + '<p class="hint">Couldn\u2019t load the list. Check that the newest Firestore rules are published in Firebase (Firestore Database \u2192 Rules).</p>'; return; }
   rows.sort((x, y) => (x.email === me ? -1 : y.email === me ? 1 : x.email.localeCompare(y.email)));
-  const roleOf = r => r.role === 'editor' ? 'editor' : 'admin';
+  const roleOf = r => r.role === undefined ? 'admin' : ROLES[r.role] ? r.role : 'viewer';
   el.innerHTML = intro + `<div class="card2"><h2 style="margin:0 0 12px;font-size:18px">Add someone</h2>
 <div class="pf"><label>Google email<input id="pp-email" type="email" placeholder="name@gmail.com" autocomplete="off"></label><label>Name<input id="pp-name" placeholder="e.g. Dr Yohan Kurniawan"></label>
-<label>Role<select id="pp-role"><option value="editor">Editor</option><option value="admin">Admin</option></select></label></div>
+<label>Role<select id="pp-role">${Object.entries(ROLES).map(([v, x]) => `<option value="${v}"${v === 'editor' ? ' selected' : ''}>${x.label}</option>`).join('')}</select></label></div>
 <p class="hint" id="pp-msg" role="status" style="min-height:1em;margin:10px 0"></p><button type="button" class="btn fill" id="pp-add">Add</button></div>
 <div class="card2"><h2 style="margin:0 0 6px;font-size:18px">${rows.length} ${rows.length === 1 ? 'person' : 'people'} with access</h2>
 ${rows.map(r => `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:12px 0;border-top:1px solid var(--line)"><div style="flex:1 1 220px;min-width:0"><b>${esc(r.name || r.email)}</b><div class="hint" style="overflow-wrap:anywhere">${esc(r.email)}</div></div>
@@ -179,7 +199,7 @@ ${r.email === me ? `<span class="stp">${ROLE[roleOf(r)]} \u00b7 you</span>` : `<
 }
 function side() {
   const groups = GROUPS;
-  const allowed = k => !(window.FB && FB.me === 'editor' && (k === 'apps' || k === 'donations'));
+  const allowed = k => CAN.see(k);
   $('side').innerHTML = groups.map(g => `<p>${g}</p>` + Object.keys(S).filter(k => S[k].group === g && allowed(k)).map(k => `<a href="#" data-k="${k}">${S[k].label}</a>`).join('')).join('');
   $('side').onclick = e => { const a = e.target.closest('a'); if (!a) return; e.preventDefault(); openSection(a.dataset.k); scrollTo(0, 0); };
 }
@@ -193,9 +213,9 @@ const summary = k => {
 };
 function overview() {
   view = 'overview';
-  const groups = [...new Set(Object.keys(S).map(k => S[k].group))].filter(g => g !== 'Private');
+  const groups = [...new Set(Object.keys(S).map(k => S[k].group))].filter(g => g !== 'Private' && KEYS.some(k => S[k].group === g && CAN.see(k)));
   $('main').innerHTML = `<p class="gl">Admin</p><h1>Overview</h1><p class="note">Everything you can edit, at a glance. Click a section to open it.</p>
-<div class="ov">${groups.map(g => `<section><p class="gl">${g}</p>${KEYS.filter(k => S[k].group === g).map(k => `<a href="#" class="oc" data-k="${k}"><b>${S[k].label}${dirty(k) ? '<span class="badge">Unpublished</span>' : ''}</b><span>${esc(summary(k))}</span></a>`).join('')}</section>`).join('')}</div>`;
+<div class="ov">${groups.map(g => `<section><p class="gl">${g}</p>${KEYS.filter(k => S[k].group === g && CAN.see(k)).map(k => `<a href="#" class="oc" data-k="${k}"><b>${S[k].label}${dirty(k) ? '<span class="badge">Unpublished</span>' : ''}</b><span>${esc(summary(k))}</span></a>`).join('')}</section>`).join('')}</div>`;
   $('main').querySelectorAll('.oc').forEach(a => a.onclick = e => { e.preventDefault(); openSection(a.dataset.k); scrollTo(0, 0); });
   marks();
 }
@@ -295,6 +315,7 @@ function list(el, arr, s, path, k) {
 
 /* ---------- section pages ---------- */
 function openSection(k) {
+  if (!S[k] || !CAN.see(k)) k = Object.keys(S).find(x => CAN.see(x) && x !== 'access') || 'access';
   view = k; const s = S[k];
   const head = `<div class="eh"><div><h1>${s.label}${KEYS.includes(k) && dirty(k) ? '<span class="badge">Unpublished</span>' : ''}</h1>${s.note ? `<p class="note">${esc(s.note)}</p>` : ''}</div>${KEYS.includes(k) && dirty(k) ? '<button type="button" class="mini" id="revert">Undo changes</button>' : ''}</div>`;
   if (s.kind === 'donations') { $('main').innerHTML = head + '<div id="dons"></div>'; window.renderDonations($('dons')); marks(); return; }
@@ -307,6 +328,7 @@ function openSection(k) {
     marks(); return;
   }
   $('main').innerHTML = head + '<div id="ed"></div>';
+  if (!CAN.edit(k)) setTimeout(() => { const ed = $('ed'); if (!ed) return; ed.insertAdjacentHTML('beforebegin', '<div class="card2 privnote"><b>View only.</b> Your role can\u2019t change this section.</div>'); ed.querySelectorAll('input, select, textarea, button').forEach(x => { x.disabled = true; }); ed.querySelectorAll('label.mini, .gadd').forEach(x => { x.style.pointerEvents = 'none'; x.style.opacity = '.5'; }); }, 0);
   if (s.kind === 'list') list($('ed'), draft[k].items = draft[k].items || [], s, [k], k);
   else if (s.kind === 'toggles') {
     $('ed').innerHTML = `<div class="card2 tgl">${s.fields.map(f => `<label class="sw big"><input type="checkbox" data-k="${f.k}"${draft[k][f.k] !== false ? ' checked' : ''}><i></i><span>${f.l}</span></label>`).join('')}</div>`;
@@ -353,7 +375,7 @@ async function start(st) {
   gate.hidden = true; $('app').hidden = false;
   side(); $('publish').onclick = publish;
   if (window.FB) $('publish').insertAdjacentHTML('beforebegin', `<button type="button" class="mini" id="fbout2" title="${esc(FB.email())}">Sign out</button>`), $('fbout2').onclick = async () => { await FB.signOut(); location.reload(); };
-  status('Drafts save as you type');
+  status(ME() === 'viewer' ? 'View only' : 'Drafts save as you type');
   (st && st.open || []).forEach(i => openIds.add(i));
   openSection(st && st.view && S[st.view] ? st.view : 'news');
 }

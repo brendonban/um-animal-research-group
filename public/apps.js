@@ -31,7 +31,7 @@ function draw() {
   const counts = s => s === 'All' ? apps.length : apps.filter(a => a.status === s).length;
   const list = apps.filter(a => filter === 'All' || a.status === filter).sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const jobs = (window.appsJobs ? window.appsJobs() : []).map(j => j.title);
-  root.innerHTML = `<div class="card2 privnote"><b>Private.</b> Only editors see this list. It is never published. <span id="amsg" class="hint" role="status"></span></div>
+  root.innerHTML = `<div class="card2 privnote"><b>Private.</b> Only admins and research coordinators see this list. It is never published. <span id="amsg" class="hint" role="status"></span></div>
 <div class="flt">${['All'].concat(STATUSES).map(s => `<button type="button" class="chip${filter === s ? ' on' : ''}" data-f="${s}">${s} <span>${counts(s)}</span></button>`).join('')}</div>
 <button type="button" class="add" id="addapp">+ Add applicant</button>
 <div class="acc">${list.map(a => `<div class="arow${openId === a.id ? ' open' : ''}" data-id="${esc(a.id)}"><div class="rh">
