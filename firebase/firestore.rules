@@ -4,36 +4,45 @@ service cloud.firestore {
     function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
     function myEmail() { return request.auth.token.email.lower(); }
     function myDoc() { return /databases/$(database)/documents/admins/$(myEmail()); }
-    // Anyone listed in "admins" can edit and publish (an editor). A role of "editor" stops there;
-    // any other entry (role "admin", or no role, as for the first admin) can also see applications and manage people.
-    function isEditor() { return signedIn() && exists(myDoc()); }
-    function isAdmin() { return isEditor() && get(myDoc()).data.get('role', 'admin') != 'editor'; }
+    // Everyone listed in "admins" has a role (no role = admin, like the first entry made in Firebase):
+    //   admin: everything. coordinator: content, publishing, applications, donations. editor: content and publishing.
+    //   contributor: drafts of any content. writer: drafts of News and Blog. carer: drafts of the Animal team, and donations.
+    //   viewer: reads drafts only.
+    function isMember() { return signedIn() && exists(myDoc()); }
+    function role() { return get(myDoc()).data.get('role', 'admin'); }
+    function isAdmin() { return isMember() && role() == 'admin'; }
+    function canPublish() { return isMember() && role() in ['admin', 'coordinator', 'editor']; }
+    function seesPrivate() { return isMember() && role() in ['admin', 'coordinator']; }
+    function seesDonations() { return isMember() && role() in ['admin', 'coordinator', 'carer']; }
+    function canUpload() { return isMember() && role() in ['admin', 'coordinator', 'editor', 'contributor', 'writer', 'carer']; }
+    function canDraft(section) { return isMember() && (role() in ['admin', 'coordinator', 'editor', 'contributor']
+      || (role() == 'writer' && section in ['news', 'blog']) || (role() == 'carer' && section == 'animals')); }
 
     // People with access. Admins add, change and remove them in the website's Admin, but can't change or remove themselves.
     match /admins/{email} {
       allow read: if signedIn() && (email == myEmail() || isAdmin());
       allow create, update: if isAdmin() && email != myEmail() && email == email.lower() && email.matches('^[^@ /]+@[^@ /]+[.][^@ /]+$')
         && request.resource.data.keys().hasOnly(['name', 'role', 'addedBy', 'addedAt'])
-        && request.resource.data.role in ['admin', 'editor']
+        && request.resource.data.role in ['admin', 'coordinator', 'editor', 'contributor', 'writer', 'carer', 'viewer']
         && (!('name' in request.resource.data) || (request.resource.data.name is string && request.resource.data.name.size() < 120));
       allow delete: if isAdmin() && email != myEmail();
     }
 
-    // Pictures uploaded in Admin (shrunk to under 1 MB): anyone can view, admins and editors add or remove.
+    // Pictures uploaded in Admin (shrunk to under 1 MB): anyone can view; every role but viewer adds or removes.
     match /img/{id} {
       allow read: if true;
-      allow create, update: if isEditor() && request.resource.data.data is string && request.resource.data.data.size() < 1000000 && request.resource.data.data.matches('^data:image/(webp|jpeg|png);base64,.*');
-      allow delete: if isEditor();
+      allow create, update: if canUpload() && request.resource.data.data is string && request.resource.data.data.size() < 1000000 && request.resource.data.data.matches('^data:image/(webp|jpeg|png);base64,.*');
+      allow delete: if canUpload();
     }
 
-    // The published website: anyone can read, admins and editors publish.
-    match /live/{section} { allow read: if true; allow write: if isEditor(); }
+    // The published website: anyone can read; admins, coordinators and editors publish.
+    match /live/{section} { allow read: if true; allow write: if canPublish(); }
 
-    // Drafts: admins and editors. The applicant tracker and email templates: admins only.
-    match /draft/{section} { allow read, write: if isEditor(); }
-    match /private/{doc} { allow read, write: if isAdmin(); }
+    // Drafts: every role reads; each role writes the sections it may edit. The applicant tracker and email templates: admins and coordinators.
+    match /draft/{section} { allow read: if isMember(); allow write: if canDraft(section); }
+    match /private/{doc} { allow read, write: if seesPrivate(); }
 
-    // Job applications: anyone signed in with Google can send one, nobody can read others'. Admins read and delete.
+    // Job applications: anyone signed in with Google can send one, nobody can read others'. Admins and coordinators read and delete.
     match /applications/{id} {
       allow create: if request.resource.data.keys().hasOnly(['job','name','email','phone','location','qualification','university','graduation','cgpa','time','start','hours','eligible','cover','links','heard','files','consent','submittedAt','uid'])
         && request.auth != null && request.auth.token.email_verified == true
@@ -47,9 +56,9 @@ service cloud.firestore {
         && request.resource.data.files.cv is string && request.resource.data.files.cv.matches('^https://.*') && request.resource.data.files.cv.size() < 500
         && request.resource.data.consent == true
         && request.resource.data.submittedAt == request.time;
-      allow read, update, delete: if isAdmin();
+      allow read, update, delete: if seesPrivate();
     }
-    // Animal donation forms: anyone signed in with Google can send one, nobody can read others'. Admins read, update and delete.
+    // Animal donation forms: anyone signed in with Google can send one, nobody can read others'. Admins, coordinators and carers read, update and delete.
     match /donations/{id} {
       allow create: if request.resource.data.keys().hasOnly(['name','email','phone','location','kind','breed','pet','age','sex','count','health','why','photo','consent','status','uid','submittedAt'])
         && request.auth != null && request.auth.token.email_verified == true
@@ -63,7 +72,7 @@ service cloud.firestore {
         && request.resource.data.photo is string && request.resource.data.photo.size() < 700000 && request.resource.data.photo.matches('^data:image/(webp|jpeg|png);base64,.*')
         && request.resource.data.consent == true && request.resource.data.status == 'New'
         && request.resource.data.submittedAt == request.time;
-      allow read, update, delete: if isAdmin();
+      allow read, update, delete: if seesDonations();
     }
     match /{rest=**} { allow read, write: if false; }
   }

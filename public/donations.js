@@ -11,13 +11,13 @@ window.renderDonations = root => {
   if (off) off();
   root.innerHTML = '<p class="hint">Loading\u2026</p>';
   off = FB.fs.collection('donations').orderBy('submittedAt', 'desc').onSnapshot(q => { rows = q.docs.map(d => ({ id: d.id, ...d.data() })); draw(root); },
-    () => { root.innerHTML = '<div class="card2"><p>Couldn\u2019t read donation forms. Only admins can see them, and the Firestore rules must include the "donations" part.</p></div>'; });
+    () => { root.innerHTML = '<div class="card2"><p>Couldn\u2019t read donation forms. Only admins, research coordinators and animal carers can see them, and the newest Firestore rules must be published.</p></div>'; });
 };
 function draw(root) {
   if (!document.body.contains(root)) { if (off) off(); off = null; return; }
   const count = s => s === 'All' ? rows.length : rows.filter(r => (r.status || 'New') === s).length;
   const list = rows.filter(r => filter === 'All' || (r.status || 'New') === filter);
-  root.innerHTML = `<div class="card2 privnote"><b>Private.</b> Only admins see donation forms. They are never published. <span id="dmsg" class="hint" role="status"></span></div>
+  root.innerHTML = `<div class="card2 privnote"><b>Private.</b> Only admins, research coordinators and animal carers see donation forms. They are never published. <span id="dmsg" class="hint" role="status"></span></div>
 <div class="flt">${['All'].concat(STATUSES).map(s => `<button type="button" class="chip${filter === s ? ' on' : ''}" data-f="${s}">${s} <span>${count(s)}</span></button>`).join('')}</div>
 <div class="acc">${list.map(r => `<div class="arow${openId === r.id ? ' open' : ''}" data-id="${esc(r.id)}"><div class="rh">
 <button type="button" class="tg"><span class="car">\u25B8</span><span class="tt">${esc(r.kind || 'Animal')}${r.pet ? ' \u00b7 ' + esc(r.pet) : ''}</span><span class="hint">${esc(r.name)} \u00b7 ${esc(when(r.submittedAt))}</span></button>
@@ -28,7 +28,7 @@ function draw(root) {
     const id = row.dataset.id, r = rows.find(x => x.id === id);
     row.querySelector('.tg').onclick = () => { openId = openId === id ? null : id; draw(root); };
     const st = row.querySelector('[data-status]');
-    if (st) st.onchange = async () => { try { await FB.fs.doc('donations/' + id).update({ status: st.value }); } catch (e) { root.querySelector('#dmsg').textContent = 'Couldn\u2019t save. Only admins can change donation forms.'; } };
+    if (st) st.onchange = async () => { try { await FB.fs.doc('donations/' + id).update({ status: st.value }); } catch (e) { root.querySelector('#dmsg').textContent = 'Couldn\u2019t save. Your role can\u2019t change donation forms.'; } };
     const del = row.querySelector('[data-del]');
     if (del) del.onclick = async () => {
       if (del.dataset.sure !== '1') { del.dataset.sure = '1'; del.textContent = 'Click again to delete for good'; return; }
