@@ -54,9 +54,14 @@ const splitAuthors = a => {
   return out;
 };
 let TEAM = [], ALUMNI = [];
+const PKEY = new Map();
+const pkeys = () => { PKEY.clear(); const used = new Set();
+  for (const m of TEAM) { let k = /^p-/.test(m.id || '') || !m.id ? slugify(String(m.name || '').replace(/^(dr|prof|mr|ms|mrs|assoc\.? prof)\.?\s+/i, '')) || m.id : m.id;
+    let kk = k, i = 2; while (used.has(kk)) kk = k + '-' + i++; used.add(kk); PKEY.set(m, kk); } };
+const pkey = m => PKEY.get(m) || m.id;
 const spellings = m => String(m.papers || '').split(';').map(norm).filter(Boolean).concat(norm(m.name));
 const who = n => { const k = norm(n); const t = TEAM.find(m => spellings(m).includes(k)); if (t) return { kind: 'team', m: t }; const a = ALUMNI.find(m => spellings(m).includes(k)); return a ? { kind: 'alum', m: a } : { kind: 'collab' }; };
-const authorHTML = p => { const a = splitAuthors(p.authors); return a.map((n, i) => { const w = who(n), s = w.kind === 'team' ? `<a href="person.html#${esc(w.m.id)}"><b>${esc(n)}</b></a>` : w.kind === 'alum' ? `<b>${esc(n)}</b>` : esc(n);
+const authorHTML = p => { const a = splitAuthors(p.authors); return a.map((n, i) => { const w = who(n), s = w.kind === 'team' ? `<a href="person.html#${esc(pkey(w.m))}"><b>${esc(n)}</b></a>` : w.kind === 'alum' ? `<b>${esc(n)}</b>` : esc(n);
   return (i && i === a.length - 1 ? (a.length > 2 ? ', & ' : ' & ') : i ? ', ' : '') + s; }).join(''); };
 
 /* ---------- publications ---------- */
@@ -123,13 +128,13 @@ const network = (wrap, pubs, intro, compact) => {
       + N.map(n => { const [x, y] = P(n), left = x < W / 2 - 1;
         const g = `<circle cx="${x}" cy="${y}" r="${r(n)}" fill="${col(n)}"><title>${esc(n.label)} · ${n.withTeam} paper${n.withTeam === 1 ? '' : 's'} with us</title></circle>`
           + (n.kind !== 'collab' || n.withTeam >= 2 ? `<text x="${left ? x - r(n) - 6 : x + r(n) + 6}" text-anchor="${left ? 'end' : 'start'}" y="${y + 5}" font-size="${n === center ? 16 : 14}" font-weight="${n.kind === 'team' ? 600 : 400}" fill="var(--ink)">${esc(n.label)}</text>` : '');
-        return n.kind === 'team' ? `<a href="person.html#${esc(n.m.id)}">${g}</a>` : g; }).join('');
+        return n.kind === 'team' ? `<a href="person.html#${esc(pkey(n.m))}">${g}</a>` : g; }).join('');
   };
   const netObs = new ResizeObserver(draw); netObs.observe(svg);
 };
 
 /* ---------- shared bits ---------- */
-const tile = (m, big) => `<${big ? 'div' : 'a href="person.html#' + esc(m.id) + '"'} class="tile" style="background:${esc(/^#[0-9a-f]{3,8}$/i.test(m.color || '') ? m.color : '#8cbbe2')}"${big ? '' : ` aria-label="${esc(m.name)}, open profile"`}>${photo(m) ? `<img src="${esc(photo(m))}" alt="${big ? esc(m.name) : ''}">` : `<span class="head" data-head="bear" style="height:45%;margin:auto"></span>`}</${big ? 'div' : 'a'}>`;
+const tile = (m, big) => `<${big ? 'div' : 'a href="person.html#' + esc(pkey(m)) + '"'} class="tile" style="background:${esc(/^#[0-9a-f]{3,8}$/i.test(m.color || '') ? m.color : '#8cbbe2')}"${big ? '' : ` aria-label="${esc(m.name)}, open profile"`}>${photo(m) ? `<img src="${esc(photo(m))}" alt="${big ? esc(m.name) : ''}">` : `<span class="head" data-head="bear" style="height:45%;margin:auto"></span>`}</${big ? 'div' : 'a'}>`;
 const themeOf = (c, id) => shown(c.themes).find(t => t.id === id);
 const dates = p => [when(p.start), p.end ? when(p.end) : p.start ? 'present' : ''].filter(Boolean).join(' \u2013 ');
 const projCard = (c, p) => { const t = themeOf(c, p.theme);
@@ -137,7 +142,7 @@ const projCard = (c, p) => { const t = themeOf(c, p.theme);
 <div><div class="pm">${pill(p.status || 'Ongoing', /complet/i.test(p.status) ? 'done' : '')}${t ? `<span class="soft">${esc(t.title)}</span>` : ''}</div><h3>${esc(p.title)}</h3><p>${esc(p.summary)}</p><span class="soft dt">${esc(dates(p))}</span></div></a>`; };
 const subnav = html => { const s = document.querySelector('.sub'); if (s) s.innerHTML = html; };
 const researchSub = (c, current) => subnav(`<a href="research.html"${current === 'o' ? ' aria-current="page"' : ''}>Overview</a>` + shown(c.themes).map(t => `<a href="theme.html#${esc(slugOf(t))}"${current === t.id ? ' aria-current="page"' : ''}>${esc(t.title)}</a>`).join('') + (c.visibility.projects !== false ? `<a href="projects.html"${current === 'p' ? ' aria-current="page"' : ''}>Projects</a>` : ''));
-const peopleSub = (c, current) => subnav(`<a href="people.html"${current === 'The team' ? ' aria-current="page"' : ''}>The team</a>` + TEAM.map(m => `<a href="person.html#${esc(m.id)}"${m.name === current ? ' aria-current="page"' : ''}>${esc(m.name)}</a>`).join('')
+const peopleSub = (c, current) => subnav(`<a href="people.html"${current === 'The team' ? ' aria-current="page"' : ''}>The team</a>` + TEAM.map(m => `<a href="person.html#${esc(pkey(m))}"${m.name === current ? ' aria-current="page"' : ''}>${esc(m.name)}</a>`).join('')
   + (c.visibility.animals !== false ? '<a href="people.html#animals">Animal team</a>' : '') + '<a href="people.html#collaborators">Collaborators</a>');
 const intro = (id, t) => { const e = $(id); if (e) e.innerHTML = paras(t); };
 const hashRoute = fn => { window.onhashchange = fn; fn(); };
@@ -236,8 +241,8 @@ ${rel.length || lines(p.otherpubs).length ? `<h2 style="margin-top:30px">Publica
   },
   people(c) {
     intro('pe-intro', c.pagetext.people);
-    $('grid').innerHTML = TEAM.map(m => `<article class="mem">${tile(m)}<div class="cap"><div class="nmrow"><h2><a href="person.html#${esc(m.id)}">${esc(m.name)}</a></h2>${m.badge ? `<span class="tag">${esc(m.badge)}</span>` : ''}
-<span class="pills">${m.email ? `<a href="mailto:${esc(m.email)}">✉ email</a>` : ''}<a href="person.html#${esc(m.id)}">profile →</a></span></div><p class="rl2">${esc(m.role)}</p></div></article>`).join('');
+    $('grid').innerHTML = TEAM.map(m => `<article class="mem">${tile(m)}<div class="cap"><div class="nmrow"><h2><a href="person.html#${esc(pkey(m))}">${esc(m.name)}</a></h2>${m.badge ? `<span class="tag">${esc(m.badge)}</span>` : ''}
+<span class="pills">${m.email ? `<a href="mailto:${esc(m.email)}">✉ email</a>` : ''}<a href="person.html#${esc(pkey(m))}">profile →</a></span></div><p class="rl2">${esc(m.role)}</p></div></article>`).join('');
     const al = c.visibility.alumni !== false ? ALUMNI : [];
     $('alumni').innerHTML = al.length ? `<h2>${W(c, 's_alumni')}</h2><ul class="alum">${al.map(a => `<li><b>${safe(a.link) ? `<a href="${esc(a.link)}">${esc(a.name)}</a>` : esc(a.name)}</b><span>${esc([a.role, a.years].filter(Boolean).join(', '))}</span>${a.now ? `<span class="soft">Now: ${esc(a.now)}</span>` : ''}</li>`).join('')}</ul>` : '';
     $('alumni').hidden = !al.length;
@@ -268,7 +273,8 @@ ${chips('Personality', a.traits)}${chips('Loves', a.likes)}</div>`;
   },
   person(c) {
     hashRoute(() => {
-      const m = TEAM.find(m => m.id === location.hash.slice(1)) || TEAM[0];
+      const h = decodeURIComponent(location.hash.slice(1)), m = TEAM.find(m => pkey(m) === h) || TEAM.find(m => m.id === h) || TEAM[0];
+      if (m && h && h !== pkey(m)) history.replaceState(null, '', '#' + pkey(m));
       if (!m) return;
       document.title = `${m.name} · ${c.lab.name}`; $('crumb').textContent = m.name;
       const L = [['Website', m.website], ['LinkedIn', m.linkedin], ['GitHub', m.github], ['Google Scholar', m.scholar], ['ORCID', m.orcid], ['ResearchGate', m.researchgate], ['Bluesky / X', m.social], ['OSF', m.osf], ['CV', m.cv], [m.otherLabel || 'Link', m.otherUrl]];
@@ -365,10 +371,10 @@ function posts(c, kind) {
     document.title = `${p.title} · ${c.lab.name}`;
     const author = TEAM.find(m => m.name === p.author);
     box.innerHTML = `<article class="full"><p style="margin-top:6px"><a href="#">← All ${kind === 'blog' ? 'blog posts' : 'news'}</a></p><h1 style="margin-top:6px">${esc(p.title)}</h1>
-<div class="meta">${esc(when(p.date))}${p.author ? ' · ' + (author ? `<a href="person.html#${esc(author.id)}">${esc(p.author)}</a>` : esc(p.author)) : ''}</div>${p.cover ? `<div class="cv">${cover(p)}</div>` : ''}<div class="body" style="margin-top:16px">${bodyHTML(p)}</div></article>`;
+<div class="meta">${esc(when(p.date))}${p.author ? ' · ' + (author ? `<a href="person.html#${esc(pkey(author))}">${esc(p.author)}</a>` : esc(p.author)) : ''}</div>${p.cover ? `<div class="cv">${cover(p)}</div>` : ''}<div class="body" style="margin-top:16px">${bodyHTML(p)}</div></article>`;
     scrollTo(0, 0);
   });
 }
 const which = document.body.dataset.render;
-window.renderPage = (c, live) => { TEAM = shown(c.team); ALUMNI = shown(c.alumni); if (R[which]) R[which](c, live); };
+window.renderPage = (c, live) => { TEAM = shown(c.team); ALUMNI = shown(c.alumni); pkeys(); if (R[which]) R[which](c, live); };
 }
