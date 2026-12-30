@@ -145,3 +145,5 @@ html body .rl h3{font-size:16px}html body .rl p{font-size:14px}
 html body .stamp{font-size:14px;padding:5px 12px;margin:2px 0 12px}
 html body .how li{grid-template-columns:32px minmax(0,1fr)}html body .how li::before{width:32px;height:32px;font-size:15px}
 html body #faq{margin-top:26px}html body .qa summary{min-height:46px}
+
+html body .pf select,html body .af select{appearance:none;-webkit-appearance:none;padding-right:38px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%236b7f93' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;background-size:12px 8px;cursor:pointer}html body .af input[type=checkbox]{width:20px;height:20px;accent-color:#2F6C9F;flex:none}
