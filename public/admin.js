@@ -18,7 +18,7 @@ const D = window.DEFAULTS;
 const F = (k, l, t = 'text', o = {}) => ({ k, l, t, ...o });
 const TYPES = ['Journal article', 'Review', 'Protocol', 'Preprint', 'Conference paper', 'Conference talk', 'Talk', 'Poster', 'Workshop', 'Symposium', 'Book', 'Book chapter', 'Thesis', 'Report', 'Policy brief', 'Dataset', 'Software', 'Media', 'Other'];
 const STATUS = ['Published', 'In press', 'Accepted', 'Presented', 'Revise & resubmit', 'Under review', 'Submitted', 'In preparation', 'Planned'];
-const BADGES = ['PI', 'Co-PI', 'Postdoc', 'PhD', 'Master\u2019s', 'RA', 'Intern', 'Volunteer', 'Collaborator'];
+const BADGES = ['PI', 'Co-PI', 'Research Coordinator', 'Postdoc', 'PhD', 'Master\u2019s', 'RA', 'Intern', 'Volunteer', 'Collaborator'];
 const ANIMALS = ['bunny', 'guinea', 'hamster', 'tort', 'cat', 'bear', 'chick'];
 const opt = list => () => list.map(v => [v, v]);
 
