@@ -271,10 +271,11 @@ ${chips('Personality', a.traits)}${chips('Loves', a.likes)}</div>`;
       peopleSub(c, ''); heads(); scrollTo(0, 0);
     });
   },
-  person(c) {
+  person(c, live) {
     hashRoute(() => {
-      const h = decodeURIComponent(location.hash.slice(1)), m = TEAM.find(m => pkey(m) === h) || TEAM.find(m => m.id === h) || TEAM[0];
-      if (m && h && h !== pkey(m)) history.replaceState(null, '', '#' + pkey(m));
+      const h = decodeURIComponent(location.hash.slice(1)), hit = TEAM.find(m => pkey(m) === h) || TEAM.find(m => m.id === h), m = hit || TEAM[0];
+      if (!hit && h && !live) return;
+      if (hit && h !== pkey(hit)) history.replaceState(null, '', '#' + pkey(hit));
       if (!m) return;
       document.title = `${m.name} · ${c.lab.name}`; $('crumb').textContent = m.name;
       const L = [['Website', m.website], ['LinkedIn', m.linkedin], ['GitHub', m.github], ['Google Scholar', m.scholar], ['ORCID', m.orcid], ['ResearchGate', m.researchgate], ['Bluesky / X', m.social], ['OSF', m.osf], ['CV', m.cv], [m.otherLabel || 'Link', m.otherUrl]];
