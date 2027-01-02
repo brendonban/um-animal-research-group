@@ -142,7 +142,7 @@ const projCard = (c, p) => { const t = themeOf(c, p.theme);
 <div><div class="pm">${pill(p.status || 'Ongoing', /complet/i.test(p.status) ? 'done' : '')}${t ? `<span class="soft">${esc(t.title)}</span>` : ''}</div><h3>${esc(p.title)}</h3><p>${esc(p.summary)}</p><span class="soft dt">${esc(dates(p))}</span></div></a>`; };
 const subnav = html => { const s = document.querySelector('.sub'); if (s) s.innerHTML = html; };
 const researchSub = (c, current) => subnav(`<a href="research.html"${current === 'o' ? ' aria-current="page"' : ''}>Overview</a>` + shown(c.themes).map(t => `<a href="theme.html#${esc(slugOf(t))}"${current === t.id ? ' aria-current="page"' : ''}>${esc(t.title)}</a>`).join('') + (c.visibility.projects !== false ? `<a href="projects.html"${current === 'p' ? ' aria-current="page"' : ''}>Projects</a>` : ''));
-const peopleSub = (c, current) => subnav(`<a href="people.html"${current === 'The team' ? ' aria-current="page"' : ''}>The team</a>` + TEAM.map(m => `<a href="person.html#${esc(pkey(m))}"${m.name === current ? ' aria-current="page"' : ''}>${esc(m.name)}</a>`).join('')
+const peopleSub = (c, current) => subnav(`<a href="people.html"${current === 'The team' ? ' aria-current="page"' : ''}>The team</a>` + TEAM.slice(0, 2).map(m => `<a href="person.html#${esc(pkey(m))}"${m.name === current ? ' aria-current="page"' : ''}>${esc(m.name)}</a>`).join('')
   + (c.visibility.animals !== false ? '<a href="people.html#animals">Animal team</a>' : '') + '<a href="people.html#collaborators">Collaborators</a>');
 const intro = (id, t) => { const e = $(id); if (e) e.innerHTML = paras(t); };
 const hashRoute = fn => { window.onhashchange = fn; fn(); };
